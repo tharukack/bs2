@@ -1,0 +1,7 @@
+services:
+  voice:
+    environment:
+      TTS_BACKEND: dots
+    depends_on: !reset {}
+  tts:
+    profiles: [pocket]

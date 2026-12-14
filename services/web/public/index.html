@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bugsy Voice Lab</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>Bugsy Voice Lab</h1><p>Full-duplex conversation testing with synthetic device data.</p></div>
+      <span id="connection" class="status" role="status">Disconnected</span>
+    </header>
+    <section class="session" aria-label="Session controls">
+      <dl class="model">
+        <div><dt>Thinker</dt><dd id="thinker">—</dd></div>
+        <div><dt>Talker</dt><dd id="talker">—</dd></div>
+      </dl>
+      <div class="actions">
+        <button id="start">Start conversation</button>
+        <button id="stop" disabled>Stop</button>
+        <button id="mute" disabled aria-pressed="false">Mute microphone</button>
+        <button id="clear">Clear conversation</button>
+      </div>
+      <p id="notice" role="status" hidden></p>
+    </section>
+    <div class="workspace">
+      <section class="panel conversation">
+        <div class="panel-head">
+          <h2>Conversation</h2>
+          <div class="participants">
+            <span id="user-indicator">User quiet</span>
+            <span id="assistant-indicator">Bugsy quiet</span>
+          </div>
+        </div>
+        <p class="caption-state" id="caption-state"></p>
+        <div id="transcript" class="transcript" role="log" aria-label="Conversation transcript">
+          <p class="empty">Start a conversation, then speak normally.</p>
+        </div>
+      </section>
+      <div class="sidebar">
+        <section class="panel">
+          <h2>Tool execution</h2>
+          <div class="tools" id="tools" role="log"><p class="empty">No tool calls yet.</p></div>
+        </section>
+        <section class="panel">
+          <h2>Performance</h2>
+          <h3>Browser</h3>
+          <dl id="browser-metrics" class="metrics"></dl>
+          <h3>Server</h3>
+          <dl id="server-metrics" class="metrics"></dl>
+          <details><summary>Session percentiles</summary><pre id="summary">Waiting for measurements.</pre></details>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

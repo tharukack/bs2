@@ -1,0 +1,96 @@
+name: bugsy-duplex
+services:
+  voice:
+    build:
+      context: .
+      dockerfile: services/voice/Dockerfile
+    platform: linux/amd64
+    init: true
+    environment:
+      THINKER_MODEL: ${THINKER_MODEL:-1.7B}
+      THINKER_DEVICE: ${THINKER_DEVICE:-cuda}
+      THINKER_DTYPE: ${THINKER_DTYPE:-float16}
+      THINKER_QUANTIZATION: ${THINKER_QUANTIZATION:-none}
+      MAX_SESSIONS: ${MAX_SESSIONS:-1}
+      MAX_CONTEXT_SLOTS: ${MAX_CONTEXT_SLOTS:-8192}
+      USER_CAPTIONS: ${USER_CAPTIONS:-false}
+      CONTEXT_CONTINUATION: ${CONTEXT_CONTINUATION:-false}
+      CUDA_GRAPH: ${CUDA_GRAPH:-true}
+      TTS_BACKEND: ${TTS_BACKEND:-pocket-tts}
+      TTS_VOICE_REFERENCE: ${TTS_VOICE_REFERENCE:-}
+      TTS_VOICE_EMBEDDING: ${TTS_VOICE_EMBEDDING:-}
+      TTS_PHRASE_MIN: ${TTS_PHRASE_MIN:-24}
+      TTS_PHRASE_MAX: ${TTS_PHRASE_MAX:-110}
+      TTS_PHRASE_WAIT_MS: ${TTS_PHRASE_WAIT_MS:-320}
+      DOTS_VOICE_REF: ${DOTS_VOICE_REF:-}
+      TOOL_MOCKS_ENABLED: ${TOOL_MOCKS_ENABLED:-true}
+      TOOL_DELAY_MS: ${TOOL_DELAY_MS:-1000}
+      METRICS_ENABLED: ${METRICS_ENABLED:-true}
+      WEB_ALLOWED_ORIGINS: ${WEB_ALLOWED_ORIGINS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      - checkpoints:/models
+      - voice-cache:/cache/huggingface
+      - ./voices:/voices:ro
+    depends_on:
+      tts:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 5m
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    stop_grace_period: 30s
+  tts:
+    build:
+      context: .
+      dockerfile: services/tts/Dockerfile
+    init: true
+    environment:
+      TTS_BACKEND: ${TTS_BACKEND:-pocket-tts}
+      TTS_DEVICE: ${TTS_DEVICE:-cpu}
+      TTS_MODEL: ${TTS_MODEL:-english}
+      TTS_CPU_THREADS: ${TTS_CPU_THREADS:-2}
+      TTS_VOICE: ${TTS_VOICE:-alba}
+      TTS_VOICE_REFERENCE: ${TTS_VOICE_REFERENCE:-}
+      TTS_VOICE_EMBEDDING: ${TTS_VOICE_EMBEDDING:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      - pocket-cache:/cache/huggingface
+      - ./voices:/voices:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 4
+      start_period: 12m
+    stop_grace_period: 15s
+  web:
+    build:
+      context: .
+      dockerfile: services/web/Dockerfile
+    init: true
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3001}:8080"
+    depends_on:
+      voice:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+volumes:
+  checkpoints:
+  voice-cache:
+  pocket-cache:

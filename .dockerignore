@@ -1,0 +1,10 @@
+.git
+.env
+.venv*
+third_party
+**/__pycache__
+runs
+models
+voices
+tests
+docs

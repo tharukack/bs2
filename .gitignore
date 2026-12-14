@@ -1,0 +1,10 @@
+.env
+.venv*/
+__pycache__/
+*.py[cod]
+.DS_Store
+third_party/
+voices/*
+!voices/.gitkeep
+runs/
+models/
