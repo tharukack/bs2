@@ -21,7 +21,8 @@ button { padding: 8px 12px; border: 1px solid #bdccc7; background: #fff; border-
 button#start { background: #176450; border-color: #176450; color: #fff; }
 button:disabled { opacity: .44; cursor: default; }
 button:focus-visible, summary:focus-visible { outline: 2px solid #148978; outline-offset: 2px; }
-#notice { flex: 1 0 100%; padding: 8px; background: #fff4d5; font-size: .87rem; }
+#mic-status { flex: 1 0 100%; color: #526761; font-size: .85rem; }
+#mic-status.blocked, #notice { flex: 1 0 100%; padding: 8px; background: #fff4d5; color: #574016; font-size: .87rem; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(275px, 1fr); gap: 16px; align-items: start; }
 .sidebar { display: grid; gap: 16px; }
 .conversation { display: flex; flex-direction: column; min-height: 500px; }

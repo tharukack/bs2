@@ -37,7 +37,9 @@ try {
   browser = spawn(chrome, [
     "--headless=new", "--user-data-dir=" + profile, "--remote-debugging-port=0",
     "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
-    "--disable-background-networking", "--no-first-run", "--no-default-browser-check", "about:blank",
+    "--host-resolver-rules=MAP bugsy-blocked.test 127.0.0.1, MAP bugsy-http.test 127.0.0.1",
+    "--unsafely-treat-insecure-origin-as-secure=http://bugsy-http.test:" + fixturePort,
+    "--no-proxy-server", "--disable-background-networking", "--no-first-run", "--no-default-browser-check", "about:blank",
   ], {stdio: "ignore"});
   browser.on("error", error => { console.error(error.message); });
   const debugPort = await until(() => {
@@ -74,9 +76,18 @@ try {
     if (response.exceptionDetails) throw new Error(response.exceptionDetails.text);
     return response.result.value;
   };
-  await command("Page.navigate", {url: "http://127.0.0.1:" + fixturePort});
-  await until(() => evaluate("document.querySelector('#thinker')?.textContent.includes('Browser fixture')"),
-    "Frontend module did not finish loading");
+  await command("Page.navigate", {url: "http://bugsy-blocked.test:" + fixturePort});
+  await until(() => evaluate("document.querySelector('#mic-status')?.textContent.includes('HTTP address')"),
+    "The insecure origin did not show a microphone status");
+  assert.equal(await evaluate("document.querySelector('#enable-mic').disabled"), true);
+  assert.equal(await evaluate("document.querySelector('#start').disabled"), true);
+  await command("Page.navigate", {url: "http://bugsy-http.test:" + fixturePort});
+  await until(() => evaluate("!document.querySelector('#enable-mic')?.disabled && window.isSecureContext"),
+    "Chrome did not enable microphone access for the test origin");
+  await evaluate("document.querySelector('#enable-mic').click()", true);
+  await until(() => evaluate("document.querySelector('#mic-status')?.textContent === 'Microphone access granted.'"),
+    "The microphone button did not request access");
+  assert.equal(await evaluate("document.querySelector('#connection').textContent"), "Disconnected");
   await evaluate("document.querySelector('#start').click()", true);
   await until(() => evaluate("document.querySelector('#connection').textContent === 'Connected'"), "Call never connected");
   await until(() => evaluate("document.body.textContent.includes('Your synthetic device is connected.')"), "Call did not recover after interruption");
@@ -86,7 +97,7 @@ try {
   assert.equal(await evaluate("document.querySelector('#mute').getAttribute('aria-pressed')"), "true");
   await evaluate("document.querySelector('#stop').click()", true);
   assert.equal(await evaluate("document.querySelector('#connection').textContent"), "Disconnected");
-  console.log("Chrome smoke passed: microphone, duplex fixture, interruption, tools, mute and stop");
+  console.log("Chrome smoke passed: HTTP microphone restriction, explicit microphone access, duplex, interruption, tools, mute and stop");
 } finally {
   if (ws?.readyState === WebSocket.OPEN && browser?.exitCode == null) {
     ws.send(JSON.stringify({id: 99999, method: "Browser.close"}));

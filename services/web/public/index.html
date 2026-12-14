@@ -19,11 +19,13 @@
         <div><dt>Talker</dt><dd id="talker">—</dd></div>
       </dl>
       <div class="actions">
-        <button id="start">Start conversation</button>
+        <button id="enable-mic" aria-describedby="mic-status" disabled>Enable microphone</button>
+        <button id="start" aria-describedby="mic-status" disabled>Start conversation</button>
         <button id="stop" disabled>Stop</button>
         <button id="mute" disabled aria-pressed="false">Mute microphone</button>
         <button id="clear">Clear conversation</button>
       </div>
+      <p id="mic-status" role="status">Checking microphone availability…</p>
       <p id="notice" role="status" hidden></p>
     </section>
     <div class="workspace">

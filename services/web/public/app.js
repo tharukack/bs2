@@ -6,6 +6,15 @@ let user = null;
 const toolRows = new Map();
 const browserMetrics = new Map();
 const serverMetrics = new Map();
+const micOptions = {
+  audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true},
+};
+const microphoneUnavailable = !window.isSecureContext
+  ? "Microphone blocked by your browser at this HTTP address."
+  : !navigator.mediaDevices?.getUserMedia
+    ? "Microphone access is unavailable in this browser."
+    : "";
+let requestingMicrophone = false;
 
 function metric(container, map, label, value, unit = "") {
   if (value == null) return;
@@ -39,6 +48,39 @@ function indicator(who, active) {
 function notice(message = "") {
   ui.notice.hidden = !message;
   ui.notice.textContent = message;
+}
+
+function microphoneStatus(text, blocked = false) {
+  ui["mic-status"].textContent = text;
+  ui["mic-status"].classList.toggle("blocked", blocked);
+}
+
+function syncMicrophoneControls() {
+  const disabled = Boolean(microphoneUnavailable || requestingMicrophone || call);
+  ui["enable-mic"].disabled = disabled;
+  ui.start.disabled = disabled;
+}
+
+async function requestMicrophone() {
+  requestingMicrophone = true;
+  syncMicrophoneControls();
+  microphoneStatus("Waiting for microphone permission…");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia(micOptions);
+    microphoneStatus("Microphone access granted.");
+    return stream;
+  } catch (error) {
+    const messages = {
+      NotAllowedError: "Microphone access blocked. Allow it in your browser’s site settings, then try again.",
+      NotFoundError: "No microphone found. Connect or select a microphone, then try again.",
+      NotReadableError: "The microphone could not be opened. Check your system’s microphone permissions.",
+    };
+    microphoneStatus(messages[error.name] || error.message || "Could not open the microphone.", true);
+    return null;
+  } finally {
+    requestingMicrophone = false;
+    syncMicrophoneControls();
+  }
 }
 
 function showModel(info) {
@@ -306,27 +348,29 @@ function receive(session, data) {
 }
 
 async function start() {
-  if (call) return;
+  if (call || requestingMicrophone || microphoneUnavailable) return;
   const session = {audio: new Map(), timeouts: [], muted: false};
   call = session;
   assistant = user = null;
   toolRows.clear();
-  ui.start.disabled = true;
+  syncMicrophoneControls();
   ui.stop.disabled = false;
   notice();
   status("Connecting");
   try {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone access requires HTTPS or localhost.");
     session.context = new AudioContext({latencyHint: "interactive"});
     await session.context.resume();
     if (call !== session) return;
-    session.stream = await navigator.mediaDevices.getUserMedia({
-      audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true},
-    });
+    session.stream = await requestMicrophone();
     if (call !== session) {
-      session.stream.getTracks().forEach(track => track.stop());
+      session.stream?.getTracks().forEach(track => track.stop());
       return;
     }
+    if (!session.stream) {
+      finish(session, false);
+      return;
+    }
+    microphoneStatus("Microphone on.");
     await session.context.audioWorklet.addModule("audio-worklets.js");
     if (call !== session) return;
     session.capture = new AudioWorkletNode(session.context, "bugsy-capture", {outputChannelCount: [1]});
@@ -368,7 +412,8 @@ function finish(session, notify = true) {
   for (const node of [session.source, session.capture, session.playback]) node?.disconnect();
   if (session.context?.state !== "closed") session.context?.close().catch(() => {});
   session.timeouts.forEach(clearTimeout);
-  ui.start.disabled = false;
+  syncMicrophoneControls();
+  if (session.stream) microphoneStatus("Microphone access granted.");
   ui.stop.disabled = ui.mute.disabled = true;
   ui.mute.textContent = "Mute microphone";
   ui.mute.setAttribute("aria-pressed", "false");
@@ -377,6 +422,13 @@ function finish(session, notify = true) {
   status("Disconnected");
 }
 
+syncMicrophoneControls();
+microphoneStatus(microphoneUnavailable || "Choose Enable microphone to check access.", Boolean(microphoneUnavailable));
+ui["enable-mic"].addEventListener("click", async () => {
+  if (call || requestingMicrophone || microphoneUnavailable) return;
+  const stream = await requestMicrophone();
+  stream?.getTracks().forEach(track => track.stop());
+});
 ui.start.addEventListener("click", start);
 ui.stop.addEventListener("click", () => { if (call) finish(call); });
 ui.mute.addEventListener("click", () => {
@@ -386,6 +438,7 @@ ui.mute.addEventListener("click", () => {
   call.capture.port.postMessage({muted: call.muted});
   ui.mute.textContent = call.muted ? "Unmute microphone" : "Mute microphone";
   ui.mute.setAttribute("aria-pressed", String(call.muted));
+  microphoneStatus(call.muted ? "Microphone muted." : "Microphone on.");
 });
 ui.clear.addEventListener("click", () => {
   if (call) finish(call);

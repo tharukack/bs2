@@ -44,7 +44,7 @@ The downloads populate separate named volumes. The Thinker snapshot includes mer
 
 In the EC2 security group, add an inbound **Custom TCP** rule for port **3001** and choose **My IP** as its source. Apply an equivalent rule if a host firewall is active. Open `http://YOUR_EC2_PUBLIC_IP:3001`. The web container is the only service with a published port. [EC2 security group rules](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-rules-reference.html)
 
-For an existing installation, set `WEB_BIND=0.0.0.0` in `.env` and run `docker compose up -d --build web`. Downloaded models stay in the existing volumes. The web UI and WebSocket can connect over HTTP. Standard browser microphone capture on a remote IP requires a secure context. [Browser microphone requirements](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+For an existing installation, set `WEB_BIND=0.0.0.0` in `.env` and run `docker compose up -d --build web`. Downloaded models stay in the existing volumes. The web UI and WebSocket can connect over HTTP. Choose **Enable microphone** to request access. For a private HTTP-only test in Chrome, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, add the exact origin `http://YOUR_EC2_PUBLIC_IP:3001`, enable the flag and relaunch Chrome. Restrict the EC2 port to your client IP and use synthetic data because HTTP carries audio unencrypted. [Chromium's testing guidance](https://www.chromium.org/Home/chromium-security/deprecating-powerful-features-on-insecure-origins/)
 
 ```bash
 docker compose ps
