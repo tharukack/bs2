@@ -15,6 +15,11 @@ COPY services/voice/requirements.txt /tmp/bugsy.txt
 RUN pip install --no-cache-dir torch==2.10.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cu128 \
     && pip install --no-cache-dir -r requirements.txt -r requirements-nemo.txt -r /tmp/bugsy.txt -c constraints.txt \
     && pip install --no-cache-dir --no-deps "nemo_toolkit @ git+https://github.com/NVIDIA-NeMo/Speech.git@$NEMO_REV"
+# NeMo's encoder import transitively loads the HF dataset and diarization adapters.
+# Keep this after the CUDA layer so an existing deployment can reuse that layer.
+RUN pip install --no-cache-dir -c constraints.txt -c requirements.txt -c requirements-nemo.txt \
+        datasets==4.4.1 pyarrow==22.0.0 ipython==9.10.0 \
+    && python -c "from nemo.collections.asr.modules import AudioToMelSpectrogramPreprocessor, ConformerEncoder"
 COPY scripts/patch_amphion.py /tmp/patch_amphion.py
 RUN python /tmp/patch_amphion.py /opt/amphion/model_serving
 COPY bugsy /app/bugsy
