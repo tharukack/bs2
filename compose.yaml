@@ -81,7 +81,7 @@ services:
       dockerfile: services/web/Dockerfile
     init: true
     ports:
-      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3001}:8080"
+      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-3001}:8080"
     depends_on:
       voice:
         condition: service_healthy

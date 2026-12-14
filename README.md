@@ -21,7 +21,7 @@ Clone your published copy of this repository onto the instance, or transfer the 
 cd /Users/tharukachathura/PROJ/bs2
 ssh ubuntu@YOUR_EC2_HOST 'mkdir -p ~/bs2'
 rsync -av --exclude=.git --exclude=.env --exclude='.venv*' --exclude='__pycache__' \
-    --exclude=third_party --exclude=runs --exclude=voices ./ ubuntu@YOUR_EC2_HOST:~/bs2/
+    --exclude=third_party --exclude=runs --exclude=voices --exclude=tls ./ ubuntu@YOUR_EC2_HOST:~/bs2/
 ssh ubuntu@YOUR_EC2_HOST
 cd ~/bs2
 ```
@@ -40,24 +40,11 @@ docker compose ps
 
 The downloads populate separate named volumes. The Thinker snapshot includes merged weights, the tokenizer, projector and duplex heads. The Pocket preload downloads its public English weights and built-in voice state. Startup then loads those weights, warms up the streaming encoder and captures GPU graphs before the web service comes online. Initial downloads and graph warm-up can take several minutes.
 
-Run the tunnel from your Mac and open [http://localhost:3001](http://localhost:3001). The host web binding defaults to loopback:
+### Open port 3001 directly
 
-```bash
-ssh -N -L 3001:127.0.0.1:3001 ubuntu@YOUR_EC2_HOST
-```
+In the EC2 security group, add an inbound **Custom TCP** rule for port **3001** and choose **My IP** as its source. Apply an equivalent rule if a host firewall is active. Open `http://YOUR_EC2_PUBLIC_IP:3001`. The web container is the only service with a published port. [EC2 security group rules](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-rules-reference.html)
 
-For an authenticated remote deployment, keep port 3001 bound to loopback and put a TLS reverse proxy with authentication in front. For example, with Caddy installed on the EC2 host, generate a password hash with `caddy hash-password` and configure:
-
-```caddyfile
-voice.example.com {
-    basic_auth {
-        tester REPLACE_WITH_HASH
-    }
-    reverse_proxy 127.0.0.1:3001
-}
-```
-
-Set `WEB_ALLOWED_ORIGINS=https://voice.example.com` in `.env`, then run `docker compose up -d` to apply the setting. The proxy must handle WebSocket upgrades. Open the HTTPS port for your testers and restrict SSH to your network. The voice and synthesis ports are internal, and the gateway provides only health, model status and voice-session endpoints.
+For an existing installation, set `WEB_BIND=0.0.0.0` in `.env` and run `docker compose up -d --build web`. Downloaded models stay in the existing volumes. The web UI and WebSocket can connect over HTTP. Standard browser microphone capture on a remote IP requires a secure context. [Browser microphone requirements](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
 
 ```bash
 docker compose ps
